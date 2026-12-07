@@ -5,6 +5,16 @@
 -- =====================================================================
 
 -- =====================================================================
+-- CREATE DATABASE
+-- =====================================================================
+DROP DATABASE IF EXISTS recipe_system_database;
+
+CREATE DATABASE recipe_system_database;
+
+USE recipe_system_database;
+
+
+-- =====================================================================
 -- 1. SCHEMA
 -- =====================================================================
 CREATE TABLE Household (
@@ -105,7 +115,7 @@ CREATE TABLE Favorite (
 -- 2. SAMPLE DATA (parents are inserted before children)
 -- =====================================================================
 
--- Household (20 rows)
+-- Household (40 rows)
 INSERT INTO Household (household_id, household_name) VALUES
 (1, 'The Ahmed Household'),
 (2, 'The Brooks Household'),
@@ -126,7 +136,27 @@ INSERT INTO Household (household_id, household_name) VALUES
 (17, 'The Quinn Household'),
 (18, 'The Rossi Household'),
 (19, 'The Sato Household'),
-(20, 'The Turner Household');
+(20, 'The Turner Household'),
+(21, 'The Morales Household'),
+(22, 'The Walsh Household'),
+(23, 'The Bergstrom Household'),
+(24, 'The Khoury Household'),
+(25, 'The Bauer Household'),
+(26, 'The Mendoza Household'),
+(27, 'The Novak Household'),
+(28, 'The Fischer Household'),
+(29, 'The Diaz Household'),
+(30, 'The Hoffman Household'),
+(31, 'The Vance Household'),
+(32, 'The Delgado Household'),
+(33, 'The Keller Household'),
+(34, 'The Wong Household'),
+(35, 'The Abbott Household'),
+(36, 'The Perrin Household'),
+(37, 'The Solis Household'),
+(38, 'The Becker Household'),
+(39, 'The Cruz Household'),
+(40, 'The Snyder Household');
 
 -- User (40 rows)
 INSERT INTO `User` (user_id, name, email, role, household_id) VALUES
@@ -214,7 +244,7 @@ INSERT INTO Ingredient (ingredient_id, name, unit) VALUES
 (39, 'Baking Powder', 'tsp'),
 (40, 'Tortilla', 'piece');
 
--- Category (32 rows)
+-- Category (40 rows)
 INSERT INTO Category (category_id, name) VALUES
 (1, 'Breakfast'),
 (2, 'Brunch'),
@@ -247,7 +277,15 @@ INSERT INTO Category (category_id, name) VALUES
 (29, 'Holiday'),
 (30, 'Budget-Friendly'),
 (31, 'Grilled'),
-(32, 'Weeknight Dinner');
+(32, 'Weeknight Dinner'),
+(33, 'Thanksgiving'),
+(34, 'Christmas'),
+(35, 'Cookies'),
+(36, 'Slow Cooker'),
+(37, 'Gluten-Free Friendly'),
+(38, 'Dairy-Free Friendly'),
+(39, 'Party & Potluck'),
+(40, 'Drinks & Smoothies');
 
 -- Recipe (40 rows)
 INSERT INTO Recipe (recipe_id, user_id, title, description, prep_time, cook_time, dietary_type, allergen_warning, is_shared) VALUES
