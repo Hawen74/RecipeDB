@@ -918,9 +918,11 @@ INSERT INTO Favorite (user_id, recipe_id) VALUES
 -- 3. VIEWS
 -- =====================================================================
 
--- View 1: one row per recipe with owner, total time, categories and counts.
--- Use for browsing or searching the recipe collection.
-CREATE VIEW vw_recipe_overview AS
+-- View 1: One row per recipe combining core data, owner name, total
+-- time, categories, ingredient count, and step count.
+-- Use for Browsing, searching, or filtering recipes
+-- Goal: Show a view of every recipe.
+CREATE OR REPLACE VIEW vw_recipe_overview AS
 SELECT r.recipe_id,
        r.title,
        u.name                         AS owner,
@@ -929,15 +931,20 @@ SELECT r.recipe_id,
        r.allergen_warning,
        r.is_shared,
        (SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ')
-          FROM Recipe_Category rc JOIN Category c ON c.category_id = rc.category_id
+          FROM Recipe_Category rc
+          JOIN Category c ON c.category_id = rc.category_id
          WHERE rc.recipe_id = r.recipe_id) AS categories,
        (SELECT COUNT(*) FROM Recipe_Ingredient ri WHERE ri.recipe_id = r.recipe_id) AS ingredient_count,
        (SELECT COUNT(*) FROM Recipe_Step s WHERE s.recipe_id = r.recipe_id)         AS step_count
 FROM Recipe r
 JOIN `User` u ON u.user_id = r.user_id;
 
--- View 2: every recipe with its ingredients and quantities (the basis for a shopping list).
-CREATE VIEW vw_recipe_ingredients AS
+-- View 2: recipes paired with its linked ingredients, quantities,
+--   and measurement units.
+-- Useful for: looking up ingredients for a single recipe or aggregating
+--   quantities across multiple recipes to build a shopping list.
+-- Goal: show recipe-to-ingredient measurements.
+CREATE OR REPLACE VIEW vw_recipe_ingredients AS
 SELECT r.recipe_id,
        r.title,
        i.name     AS ingredient,
@@ -947,8 +954,12 @@ FROM Recipe r
 JOIN Recipe_Ingredient ri ON ri.recipe_id = r.recipe_id
 JOIN Ingredient i         ON i.ingredient_id = ri.ingredient_id;
 
--- View 3: each user's favorite recipes.
-CREATE VIEW vw_user_favorites AS
+-- View 3:  each user's bookmarked/favorited recipes along with dietary
+--   type and combined prep + cook time.
+-- Useful for: viewing a user's saved recipes or filtering favorites
+--   by dietary preference or cooking time.
+-- Goal: lookups of favorited recipes per user.
+CREATE OR REPLACE VIEW vw_user_favorites AS
 SELECT u.user_id,
        u.name                    AS user_name,
        r.recipe_id,
@@ -959,25 +970,95 @@ FROM Favorite f
 JOIN `User` u  ON u.user_id = f.user_id
 JOIN Recipe r  ON r.recipe_id = f.recipe_id;
 
--- View 4: recipes each household can see (its own members' recipes plus any shared recipe).
-CREATE VIEW vw_household_visible_recipes AS
+-- View 4: Every recipe accessible to each household—either created by
+--   a member of that household or marked as shared (`is_shared = 1`)—labeled
+--   by source ('Own household' vs. 'Shared by others').
+-- Useful for: show a household's meal-planning catalog,
+--   separate household recipes from other recipes.
+-- Goal: show the  set of recipes visible to each household and where each comes from.
+CREATE OR REPLACE VIEW vw_household_visible_recipes AS
 SELECT h.household_id,
        h.household_name,
        r.recipe_id,
        r.title,
        owner.name AS owner,
-       CASE WHEN owner.household_id = h.household_id THEN 'Own household' ELSE 'Shared by others' END AS source
+       CASE
+         WHEN owner.household_id = h.household_id THEN 'Own household'
+         ELSE 'Shared by others'
+       END AS source
 FROM Household h
 JOIN Recipe r      ON TRUE
 JOIN `User` owner  ON owner.user_id = r.user_id
 WHERE owner.household_id = h.household_id OR r.is_shared = 1;
 
+-- View 5: individual cooking steps (`step_number` and `instruction`)
+--   joined to each recipe's ID and title in step order.
+-- Useful for: cooking instructions for a specific
+--   recipe without rewriting the `Recipe` and `Recipe_Step` join
+-- Goal: show instructions per recipe.
+CREATE OR REPLACE VIEW vw_recipe_steps_ordered AS
+SELECT r.recipe_id,
+       r.title AS recipe_title,
+       s.step_id,
+       s.step_number,
+       s.instruction
+FROM Recipe r
+JOIN Recipe_Step s
+    ON r.recipe_id = s.recipe_id
+ORDER BY r.recipe_id, s.step_number;
+
+-- View 6: each category in `Category` paired with the count of recipes
+--   assigned to it (including `0` for unused categories).
+-- Useful for: Checking category distribution, spotting popular tags, 
+--   verifying if categories have linked recipes.
+-- Goal: show recipe counts across categories using a LEFT JOIN.
+CREATE OR REPLACE VIEW vw_category_popularity AS
+SELECT c.category_id,
+       c.name AS category_name,
+       COUNT(rc.recipe_id) AS recipe_count
+FROM Category c
+LEFT JOIN Recipe_Category rc
+    ON c.category_id = rc.category_id
+GROUP BY c.category_id, c.name;
+
+-- View 7: each ingredient in `Ingredient`, the unit and
+--   the number of recipes that use it
+-- Useful for: find ingredients, planning pantry stock.
+-- Goal: track ingredient use counts across recipes.
+CREATE OR REPLACE VIEW vw_ingredient_usage AS
+SELECT i.ingredient_id,
+       i.name AS ingredient_name,
+       i.unit,
+       COUNT(ri.recipe_id) AS recipe_count
+FROM Ingredient i
+LEFT JOIN Recipe_Ingredient ri
+    ON i.ingredient_id = ri.ingredient_id
+GROUP BY i.ingredient_id, i.name, i.unit;
+
+-- View 8: household details (`household_id`, `household_name`) joined
+--   with household member's user info (`user_id`, `member_name`, `email`, `role`).
+-- Useful for: show who belongs to each household, checking roles
+-- Goal: show a roster of members in a household.
+CREATE OR REPLACE VIEW vw_household_members AS
+SELECT h.household_id,
+       h.household_name,
+       u.user_id,
+       u.name AS member_name,
+       u.email,
+       u.role
+FROM Household h
+JOIN `User` u
+    ON h.household_id = u.household_id;
+
 -- =====================================================================
 -- 4. SAMPLE QUERIES
 -- =====================================================================
 
--- Q1 (Part 2, question 1): Vegetarian/vegan recipes that use eggs and take under 30 minutes.
--- Joins: Ingredient -> Recipe_Ingredient -> Recipe
+-- Q1 (Part 2, question 1): Find vegetarian/vegan recipes that use eggs and take under 30 minutes.
+-- Goal: Find quick plant-forward recipes that include eggs.
+-- Why it is useful: Helps cooks find fast vegetarian/vegan egg dishes for meal prep or quick meals.
+-- What it is doing: Inner-joins Ingredient -> Recipe_Ingredient -> Recipe, filters by ingredient name,
+--   dietary_type, and total time (< 30 minutes), and orders by duration and title.
 SELECT r.recipe_id, r.title, r.dietary_type, r.prep_time + r.cook_time AS total_minutes
 FROM Ingredient i
 JOIN Recipe_Ingredient ri ON ri.ingredient_id = i.ingredient_id
@@ -988,7 +1069,10 @@ WHERE i.name = 'Eggs'
 ORDER BY total_minutes, r.title;
 
 -- Q2 (Part 2, question 2): Favorites of user 1 (Sara Ahmed) that are vegetarian/vegan and under 30 minutes.
--- Joins: User -> Favorite -> Recipe
+-- Goal: Filter one specific user's saved favorites by diet and prep/cook time.
+-- Why it is useful: Lets a user quickly pick a fast, diet-friendly meal from their own favorites list.
+-- What it is doing: Joins User -> Favorite -> Recipe for user_id = 1, filters on dietary_type and
+--   total time (< 30 minutes), and sorts shortest-first.
 SELECT u.name, r.title, r.dietary_type, r.prep_time + r.cook_time AS total_minutes
 FROM `User` u
 JOIN Favorite f ON f.user_id = u.user_id
@@ -999,13 +1083,18 @@ WHERE u.user_id = 1
 ORDER BY total_minutes;
 
 -- Q3: Full recipe card for Banana Bread: ingredients with quantities (uses View 2).
+-- Goal: Look up every ingredient, quantity, and unit needed for 'Banana Bread'.
+-- Why it is useful: Gives a clean ingredient checklist without rewriting joins to Recipe_Ingredient and Ingredient.
+-- What it is doing: Queries vw_recipe_ingredients filtered by title = 'Banana Bread' and sorted alphabetically.
 SELECT title, ingredient, quantity, unit
 FROM vw_recipe_ingredients
 WHERE title = 'Banana Bread'
 ORDER BY ingredient;
 
 -- Q4: Step-by-step instructions for Banana Bread, in order.
--- Joins: Recipe -> Recipe_Step
+-- Goal: Retrieve cooking instructions for 'Banana Bread' in exact execution order.
+-- Why it is useful: Ensures steps appear sequentially rather than by arbitrary storage order.
+-- What it is doing: Joins Recipe -> Recipe_Step on recipe_id, filters by recipe title, and orders by step_number.
 SELECT r.title, s.step_number, s.instruction
 FROM Recipe r
 JOIN Recipe_Step s ON s.recipe_id = r.recipe_id
@@ -1013,7 +1102,10 @@ WHERE r.title = 'Banana Bread'
 ORDER BY s.step_number;
 
 -- Q5: Number of recipes in each category (GROUP BY + HAVING), most popular first.
--- Joins: Category -> Recipe_Category
+-- Goal: List categories that have at least 3 linked recipes, ordered from most to least popular.
+-- Why it is useful: Highlights well-populated categories and demonstrates GROUP BY paired with HAVING.
+-- What it is doing: Joins Category -> Recipe_Category, counts recipes per category, filters with
+--   HAVING COUNT(*) >= 3, and sorts descending by count.
 SELECT c.name AS category, COUNT(rc.recipe_id) AS recipe_count
 FROM Category c
 JOIN Recipe_Category rc ON rc.category_id = c.category_id
@@ -1022,7 +1114,10 @@ HAVING COUNT(rc.recipe_id) >= 3
 ORDER BY recipe_count DESC, c.name;
 
 -- Q6: The 10 most commonly used ingredients across all recipes.
--- Joins: Ingredient -> Recipe_Ingredient
+-- Goal: Rank the top 10 ingredients by how many recipes include them.
+-- Why it is useful: Identifies pantry staples and high-demand ingredients across the catalog.
+-- What it is doing: Joins Ingredient -> Recipe_Ingredient, groups by ingredient, counts usages,
+--   orders descending, and limits to 10 rows.
 SELECT i.name, i.unit, COUNT(*) AS used_in_recipes
 FROM Ingredient i
 JOIN Recipe_Ingredient ri ON ri.ingredient_id = i.ingredient_id
@@ -1031,7 +1126,10 @@ ORDER BY used_in_recipes DESC, i.name
 LIMIT 10;
 
 -- Q7: The 10 most favorited recipes, with their owner.
--- Joins: Recipe -> Favorite, Recipe -> User
+-- Goal: Find the top 10 most favorited recipes along with who created each one.
+-- Why it is useful: Surfaces popular recipes and credits their owners.
+-- What it is doing: Joins Recipe -> User and Recipe -> Favorite, groups by recipe and owner, counts
+--   favorites, orders descending, and limits to 10 rows.
 SELECT r.title, u.name AS owner, COUNT(f.user_id) AS times_favorited
 FROM Recipe r
 JOIN `User` u     ON u.user_id = r.user_id
@@ -1041,6 +1139,9 @@ ORDER BY times_favorited DESC, r.title
 LIMIT 10;
 
 -- Q8: Allergy filter: recipes that do NOT mention dairy or gluten, with category (uses View 1).
+-- Goal: Exclude recipes whose allergen_warning mentions 'dairy' or 'gluten'.
+-- Why it is useful: Helps screen out common allergen text quickly while keeping category labels visible.
+-- What it is doing: Queries vw_recipe_overview using NOT LIKE pattern filters on allergen_warning.
 SELECT title, dietary_type, allergen_warning, categories
 FROM vw_recipe_overview
 WHERE allergen_warning NOT LIKE '%dairy%'
@@ -1048,13 +1149,19 @@ WHERE allergen_warning NOT LIKE '%dairy%'
 ORDER BY title;
 
 -- Q9: Recipes the Ahmed household (household 1) can see: its own plus shared recipes (uses View 4).
+-- Goal: List all recipes visible to household_id = 1 and show whether each is own or shared.
+-- Why it is useful: Supports household meal planning by separating internal recipes from shared ones.
+-- What it is doing: Queries vw_household_visible_recipes for household_id = 1, ordered by source and title.
 SELECT title, owner, source
 FROM vw_household_visible_recipes
 WHERE household_id = 1
 ORDER BY source, title;
 
 -- Q10: Shopping-list style totals: combined ingredient quantities for three chosen recipes.
--- Joins: Recipe -> Recipe_Ingredient -> Ingredient
+-- Goal: Sum required ingredient quantities across 'Spaghetti Bolognese', 'Beef Tacos', and 'Chickpea Salad'.
+-- Why it is useful: Turns a multi-meal plan into a combined grocery quantity list per ingredient.
+-- What it is doing: Joins Recipe -> Recipe_Ingredient -> Ingredient, filters to the three titles,
+--   and sums ri.quantity grouped by ingredient and unit.
 SELECT i.name, SUM(ri.quantity) AS total_quantity, i.unit
 FROM Recipe r
 JOIN Recipe_Ingredient ri ON ri.recipe_id = r.recipe_id
@@ -1064,7 +1171,10 @@ GROUP BY i.ingredient_id, i.name, i.unit
 ORDER BY i.name;
 
 -- Q11: Data-quality check: recipes with no steps or no ingredients (should return 0 rows).
--- LEFT JOIN anti-pattern
+-- Goal: Detect incomplete recipes missing entries in Recipe_Step or Recipe_Ingredient.
+-- Why it is useful: Audit check on data and future inserts.
+-- What it is doing: Uses LEFT JOINs to Recipe_Step and Recipe_Ingredient and filters for NULL matches
+--   (the LEFT JOIN anti-pattern).
 SELECT r.recipe_id, r.title
 FROM Recipe r
 LEFT JOIN Recipe_Step s        ON s.recipe_id = r.recipe_id
@@ -1072,8 +1182,67 @@ LEFT JOIN Recipe_Ingredient ri ON ri.recipe_id = r.recipe_id
 WHERE s.step_id IS NULL OR ri.ingredient_id IS NULL;
 
 -- Q12: Browse both views.
+-- Goal: Preview sample rows from vw_recipe_overview and vw_user_favorites.
+-- Why it is useful: Provides a quick smoke test that both views run cleanly and return expected columns.
+-- What it is doing: Runs two standalone SELECT statements—one for the 10 fastest recipes in
+--   vw_recipe_overview and one for user_id = 1's favorites in vw_user_favorites.
 SELECT * FROM vw_recipe_overview ORDER BY total_minutes LIMIT 10;
 SELECT * FROM vw_user_favorites WHERE user_id = 1 ORDER BY title;
+
+-- Q13: All categories with recipe counts, including unused categories (uses vw_category_popularity).
+-- Goal: Show every category in the catalog and how many recipes belong to it, including 0s.
+-- Why it is useful: Inspect categories—including
+--   new or low-count categories
+-- What it is doing: Queries vw_category_popularity (built with a LEFT JOIN) and orders by count descending.
+SELECT category_name, recipe_count
+FROM vw_category_popularity
+ORDER BY recipe_count DESC, category_name ASC;
+
+-- Q14: Audit unused ingredients across the catalog (uses vw_ingredient_usage).
+-- Goal: Find any ingredients in Ingredient that are not used by any recipe yet.
+-- Why it is useful: Helps spot dead/unreferenced ingredients or plan new recipes around unused items.
+-- What it is doing: Queries vw_ingredient_usage where recipe_count = 0, ordered alphabetically.
+SELECT ingredient_name, unit, recipe_count
+FROM vw_ingredient_usage
+WHERE recipe_count = 0
+ORDER BY ingredient_name ASC;
+
+-- Q15: Household roster check across all households (uses vw_household_members).
+-- Goal: List all households and their assigned users
+-- Why it is useful: Verifies that every household has linked members and shows each member's role.
+-- What it is doing: Queries vw_household_members and orders by household_id and member_name.
+SELECT household_id, household_name, user_id, member_name, role
+FROM vw_household_members
+ORDER BY household_id ASC, member_name ASC;
+
+-- Q16: Find recipes that can be made using a specific set of on-hand ingredients.
+-- Goal: Find recipes whose required ingredients are all present in a given list of available ingredients.
+-- Why it is useful: Answers "what can I cook with what I already have on hand?" using the existing
+--   Recipe, Recipe_Ingredient, and Ingredient tables.
+-- What it is doing: Joins Recipe -> Recipe_Ingredient -> Ingredient, counts total ingredients per recipe,
+--   counts how many match the available list via CASE WHEN, and uses HAVING to keep complete matches.
+SELECT r.recipe_id,
+       r.title,
+       r.dietary_type,
+       r.prep_time + r.cook_time AS total_minutes,
+       COUNT(ri.ingredient_id) AS total_ingredients_needed,
+       SUM(CASE WHEN i.name IN ('Eggs', 'Flour', 'Milk', 'Butter', 'Sugar') THEN 1 ELSE 0 END) AS matching_ingredients
+FROM Recipe r
+JOIN Recipe_Ingredient ri ON ri.recipe_id = r.recipe_id
+JOIN Ingredient i         ON i.ingredient_id = ri.ingredient_id
+GROUP BY r.recipe_id, r.title, r.dietary_type, total_minutes
+HAVING COUNT(ri.ingredient_id) = SUM(CASE WHEN i.name IN ('Eggs', 'Flour', 'Milk', 'Butter', 'Sugar') THEN 1 ELSE 0 END)
+ORDER BY total_minutes ASC, r.title ASC;
+
+-- Q17: Users with zero favorited recipes.
+-- Goal: Identify users who have not saved any recipes to Favorite yet.
+-- Why it is useful: Shows user engagement gaps.
+-- What it is doing: Left-joins User to Favorite on user_id and filters with WHERE f.recipe_id IS NULL.
+SELECT u.user_id, u.name, u.email, u.household_id
+FROM `User` u
+LEFT JOIN Favorite f ON f.user_id = u.user_id
+WHERE f.recipe_id IS NULL
+ORDER BY u.user_id ASC;
 
 -- =====================================================================
 -- 5. CONSTRAINT TESTS (each statement below is EXPECTED TO FAIL)
