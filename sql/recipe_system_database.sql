@@ -158,7 +158,7 @@ INSERT INTO Household (household_id, household_name) VALUES
 (39, 'The Cruz Household'),
 (40, 'The Snyder Household');
 
--- User (40 rows)
+-- User (60 rows)
 INSERT INTO `User` (user_id, name, email, role, household_id) VALUES
 (1, 'Sara Ahmed', 'sara.ahmed@example.com', 'Administrator', 1),
 (2, 'Daniel Ahmed', 'daniel.ahmed@example.com', 'Family Member', 1),
@@ -199,7 +199,27 @@ INSERT INTO `User` (user_id, name, email, role, household_id) VALUES
 (37, 'Ruby Sato', 'ruby.sato@example.com', 'Home Cook', 19),
 (38, 'Felix Sato', 'felix.sato@example.com', 'Family Member', 19),
 (39, 'Lina Turner', 'lina.turner@example.com', 'Home Cook', 20),
-(40, 'Owen Turner', 'owen.turner@example.com', 'Family Member', 20);
+(40, 'Owen Turner', 'owen.turner@example.com', 'Family Member', 20),
+(41, 'Mateo Morales', 'mateo.morales@example.com', 'Home Cook', 21),
+(42, 'Claire Walsh', 'claire.walsh@example.com', 'Home Cook', 22),
+(43, 'Astrid Bergstrom', 'astrid.bergstrom@example.com', 'Home Cook', 23),
+(44, 'Nadia Khoury', 'nadia.khoury@example.com', 'Home Cook', 24),
+(45, 'Lukas Bauer', 'lukas.bauer@example.com', 'Home Cook', 25),
+(46, 'Camila Mendoza', 'camila.mendoza@example.com', 'Home Cook', 26),
+(47, 'Tomas Novak', 'tomas.novak@example.com', 'Home Cook', 27),
+(48, 'Hannah Fischer', 'hannah.fischer@example.com', 'Home Cook', 28),
+(49, 'Diego Diaz', 'diego.diaz@example.com', 'Home Cook', 29),
+(50, 'Clara Hoffman', 'clara.hoffman@example.com', 'Home Cook', 30),
+(51, 'Evan Vance', 'evan.vance@example.com', 'Home Cook', 31),
+(52, 'Valeria Delgado', 'valeria.delgado@example.com', 'Home Cook', 32),
+(53, 'Max Keller', 'max.keller@example.com', 'Home Cook', 33),
+(54, 'Chloe Wong', 'chloe.wong@example.com', 'Home Cook', 34),
+(55, 'Arthur Abbott', 'arthur.abbott@example.com', 'Home Cook', 35),
+(56, 'Margaux Perrin', 'margaux.perrin@example.com', 'Home Cook', 36),
+(57, 'Javier Solis', 'javier.solis@example.com', 'Home Cook', 37),
+(58, 'Freya Becker', 'freya.becker@example.com', 'Home Cook', 38),
+(59, 'Sofia Cruz', 'sofia.cruz@example.com', 'Home Cook', 39),
+(60, 'Wyatt Snyder', 'wyatt.snyder@example.com', 'Home Cook', 40);
 
 -- Ingredient (40 rows)
 INSERT INTO Ingredient (ingredient_id, name, unit) VALUES
@@ -685,7 +705,7 @@ INSERT INTO Recipe_Ingredient (recipe_id, ingredient_id, quantity) VALUES
 (40, 1, 1.0),
 (40, 39, 1.0);
 
--- Recipe_Category (116 rows)
+-- Recipe_Category (121 rows)
 INSERT INTO Recipe_Category (recipe_id, category_id) VALUES
 (1, 1),
 (1, 2),
@@ -802,7 +822,13 @@ INSERT INTO Recipe_Category (recipe_id, category_id) VALUES
 (39, 3),
 (40, 18),
 (40, 5),
-(40, 6);
+(40, 6),
+(19, 33), 
+(35, 33), 
+(35, 34), 
+(40, 35), 
+(22, 40); 
+
 
 -- Favorite (80 rows)
 INSERT INTO Favorite (user_id, recipe_id) VALUES
@@ -886,6 +912,7 @@ INSERT INTO Favorite (user_id, recipe_id) VALUES
 (39, 33),
 (40, 1),
 (40, 5);
+
 
 -- =====================================================================
 -- 3. VIEWS
