@@ -74,4 +74,5 @@ database-design-project/
 | Team member | Responsibilities |
 |---|---|
 | Huy Nguyen Gia Le | Requirements analysis, table and relationship design, EER diagram, sample data, README |
-| Teammate Name | (Add responsibilities, or delete this row if working alone) |
+| Chloe H | Implement design, normalization, lessons learned |
+| Matt G | Querying the database, review data, and checking data integrity across all tables and views. |
